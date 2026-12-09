@@ -1,0 +1,37 @@
+
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Build files
+dist/
+build/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Backend generated files
+uploads/
+cinebook-backend/prisma7.config.js
+cinebook-backend/prisma7.config.js.map
+cinebook-backend/prisma7.config.d.ts
+cinebook-backend/prisma7.config.d.ts.map
+
+# Local AI/editor tooling metadata
+**/.agents/
+**/.claude/
+**/.windsurf/
+**/skills-lock.json
