@@ -7,33 +7,21 @@ const fail = (res: Response, status: number, message: string) => res.status(stat
 export async function register(req: Request, res: Response) {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) return fail(res, 400, parsed.error.issues[0]?.message ?? "Invalid registration details");
-  try {
-    const user = await registerUser(parsed.data.name.trim(), parsed.data.email.trim().toLowerCase(), parsed.data.password);
-    return res.status(201).json({ success: true, message: "Registration successful", data: user });
-  } catch (error) {
-    return fail(res, 409, error instanceof Error ? error.message : "Could not register user");
-  }
+  const user = await registerUser(parsed.data.name.trim(), parsed.data.email.trim().toLowerCase(), parsed.data.password);
+  return res.status(201).json({ success: true, message: "Registration successful", data: user });
 }
 
 export async function login(req: Request, res: Response) {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return fail(res, 400, parsed.error.issues[0]?.message ?? "Invalid login details");
-  try {
-    const data = await loginUser(parsed.data.email.trim().toLowerCase(), parsed.data.password);
-    return res.json({ success: true, message: "Login successful", data });
-  } catch (error) {
-    return fail(res, 401, error instanceof Error ? error.message : "Could not log in");
-  }
+  const data = await loginUser(parsed.data.email.trim().toLowerCase(), parsed.data.password);
+  return res.json({ success: true, message: "Login successful", data });
 }
 
 export async function refresh(req: Request, res: Response) {
   const parsed = refreshSchema.safeParse(req.body);
   if (!parsed.success) return fail(res, 400, "A refresh token is required");
-  try {
-    return res.json({ success: true, data: await refreshUserSession(parsed.data.refreshToken) });
-  } catch (error) {
-    return fail(res, 401, error instanceof Error ? error.message : "Could not refresh session");
-  }
+  return res.json({ success: true, data: await refreshUserSession(parsed.data.refreshToken) });
 }
 
 export async function me(req: Request, res: Response) {

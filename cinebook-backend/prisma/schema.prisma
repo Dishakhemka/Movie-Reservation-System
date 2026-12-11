@@ -16,17 +16,29 @@ enum BookingStatus {
   CANCELLED
 }
 
-model User {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      UserRole @default(USER)
-  createdAt DateTime @default(now())
+enum ShowtimeSeatStatus {
+  AVAILABLE
+  HELD
+  BOOKED
+}
 
-  bookings Booking[]
-  seatHolds SeatHold[]
-  sessions AuthSession[]
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id               String         @id @default(uuid())
+  name             String
+  email            String         @unique
+  password         String
+  role             UserRole       @default(USER)
+  createdAt        DateTime       @default(now())
+  bookings         Booking[]
+  sessions         AuthSession[]
+  activeSeatHolds  ShowtimeSeat[] @relation("SeatHolder")
 }
 
 model AuthSession {
@@ -44,80 +56,85 @@ model AuthSession {
 }
 
 model Movie {
-  id          String   @id @default(uuid())
+  id          String     @id @default(uuid())
   title       String
-  description String   @db.Text
+  description String     @db.Text
   genre       String
   language    String
   duration    Int
   rating      Float?
   posterUrl   String?
   releaseDate DateTime?
-  isActive    Boolean  @default(true)
+  isActive    Boolean    @default(true)
+  showtimes   Showtime[]
 
-  showtimes Showtime[]
+  @@index([title])
+  @@index([genre, language])
+  @@index([releaseDate, isActive])
 }
 
 model Theatre {
-  id      String @id @default(uuid())
+  id      String   @id @default(uuid())
   name    String
   address String
   city    String
-
   screens Screen[]
+
+  @@index([city])
 }
 
 model Screen {
-  id        String @id @default(uuid())
+  id        String     @id @default(uuid())
   name      String
   theatreId String
-
-  theatre  Theatre    @relation(fields: [theatreId], references: [id])
-  seats    Seat[]
+  theatre   Theatre    @relation(fields: [theatreId], references: [id], onDelete: Cascade)
+  seats     Seat[]
   showtimes Showtime[]
 }
 
 model Seat {
-  id       String @id @default(uuid())
-  screenId String
-  seatNumber String
-  seatType String
-
-  screen Screen @relation(fields: [screenId], references: [id])
-  holds SeatHold[]
-  bookingSeats BookingSeat[]
+  id            String         @id @default(uuid())
+  screenId      String
+  seatNumber    String
+  seatType      String
+  screen        Screen         @relation(fields: [screenId], references: [id], onDelete: Cascade)
+  showtimeSeats ShowtimeSeat[]
 
   @@unique([screenId, seatNumber])
 }
 
 model Showtime {
-  id        String   @id @default(uuid())
-  movieId   String
-  screenId  String
-  startTime DateTime
-  endTime   DateTime
-  price     Decimal  @db.Decimal(10, 2)
+  id            String         @id @default(uuid())
+  movieId       String
+  screenId      String
+  startTime     DateTime
+  endTime       DateTime
+  price         Decimal        @db.Decimal(10, 2)
+  movie         Movie          @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  screen        Screen         @relation(fields: [screenId], references: [id], onDelete: Cascade)
+  showtimeSeats ShowtimeSeat[]
+  bookings      Booking[]
 
-  movie   Movie @relation(fields: [movieId], references: [id])
-  screen  Screen @relation(fields: [screenId], references: [id])
-  holds   SeatHold[]
-  bookings Booking[]
+  @@index([movieId, startTime])
+  @@index([screenId, startTime])
 }
 
-model SeatHold {
-  id        String   @id @default(uuid())
-  userId    String
-  showtimeId String
-  seatId    String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  showtime Showtime @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
-  seat     Seat     @relation(fields: [seatId], references: [id], onDelete: Cascade)
+model ShowtimeSeat {
+  id            String             @id @default(uuid())
+  showtimeId    String
+  seatId        String
+  status        ShowtimeSeatStatus @default(AVAILABLE)
+  heldById      String?
+  holdExpiresAt DateTime?
+  createdAt     DateTime           @default(now())
+  showtime      Showtime           @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  seat          Seat               @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  heldBy        User?              @relation("SeatHolder", fields: [heldById], references: [id], onDelete: SetNull)
+  bookings      BookingSeat[]
 
   @@unique([showtimeId, seatId])
-  @@index([expiresAt])
+  @@index([status, holdExpiresAt])
+  @@index([heldById])
 }
 
 model Booking {
@@ -128,20 +145,35 @@ model Booking {
   totalAmount Decimal       @db.Decimal(10, 2)
   status      BookingStatus @default(CONFIRMED)
   createdAt   DateTime      @default(now())
+  user        User          @relation(fields: [userId], references: [id])
+  showtime    Showtime      @relation(fields: [showtimeId], references: [id])
+  seats       BookingSeat[]
+  payment     Payment?
 
-  user     User     @relation(fields: [userId], references: [id])
-  showtime Showtime @relation(fields: [showtimeId], references: [id])
-  seats    BookingSeat[]
+  @@index([userId, createdAt])
+  @@index([showtimeId, status])
 }
 
 model BookingSeat {
-  id         String  @id @default(uuid())
-  bookingId  String
-  seatId     String
-  price      Decimal @db.Decimal(10, 2)
+  id             String       @id @default(uuid())
+  bookingId      String
+  showtimeSeatId String
+  price          Decimal      @db.Decimal(10, 2)
+  booking        Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  showtimeSeat   ShowtimeSeat @relation(fields: [showtimeSeatId], references: [id])
 
-  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  seat    Seat    @relation(fields: [seatId], references: [id])
+  @@unique([bookingId, showtimeSeatId])
+  @@index([showtimeSeatId])
+}
 
-  @@unique([bookingId, seatId])
+model Payment {
+  id            String        @id @default(uuid())
+  bookingId     String        @unique
+  amount        Decimal       @db.Decimal(10, 2)
+  status        PaymentStatus @default(PENDING)
+  provider      String        @default("SIMULATED")
+  transactionId String        @unique
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  booking       Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 }

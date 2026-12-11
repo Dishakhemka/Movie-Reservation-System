@@ -1,4 +1,3 @@
-import * as SecureStore from "expo-secure-store";
 import { useState } from "react";
 import {
     Alert,
@@ -9,6 +8,7 @@ import {
 } from "react-native";
 import { loginApi } from "../Api/authService";
 import { router } from "expo-router";
+import { setToken } from "../Api/tokenStore";
 
 export default function LoginScreen() {
     const [email, setEmail] = useState("");
@@ -29,12 +29,9 @@ export default function LoginScreen() {
                 password
             });
 
-            await SecureStore.setItemAsync(
-                "authToken",
-                response.data.accessToken
-            );
-            await SecureStore.setItemAsync("refreshToken", response.data.refreshToken);
-            router.replace("/home");
+            await setToken("authToken", response.data.accessToken);
+            await setToken("refreshToken", response.data.refreshToken);
+            router.replace("/movies");
         } catch (error: any) {
             Alert.alert(
                 "Login Failed",

@@ -1,5 +1,5 @@
 import { create } from "axios";
-import * as SecureStore from "expo-secure-store";
+import { clearTokens, getToken, setToken } from "./tokenStore";
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:5000/api/v1";
 
@@ -13,7 +13,7 @@ const apiClient = create({
 const refreshClient = create({ baseURL: API_BASE_URL, timeout: 10000, headers: { "Content-Type": "application/json" } });
 
 apiClient.interceptors.request.use(async (config) => {
-    const token = await SecureStore.getItemAsync("authToken");
+    const token = await getToken("authToken");
     if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
 });
@@ -26,18 +26,17 @@ apiClient.interceptors.response.use((response) => response, async (error) => {
     }
 
     request._retried = true;
-    const refreshToken = await SecureStore.getItemAsync("refreshToken");
+    const refreshToken = await getToken("refreshToken");
     if (!refreshToken) return Promise.reject(error);
 
     try {
         const refreshed = await refreshClient.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
-        await SecureStore.setItemAsync("authToken", refreshed.data.data.accessToken);
-        await SecureStore.setItemAsync("refreshToken", refreshed.data.data.refreshToken);
+        await setToken("authToken", refreshed.data.data.accessToken);
+        await setToken("refreshToken", refreshed.data.data.refreshToken);
         request.headers.Authorization = `Bearer ${refreshed.data.data.accessToken}`;
         return apiClient(request);
     } catch (refreshError) {
-        await SecureStore.deleteItemAsync("authToken");
-        await SecureStore.deleteItemAsync("refreshToken");
+        await clearTokens();
         return Promise.reject(refreshError);
     }
 });

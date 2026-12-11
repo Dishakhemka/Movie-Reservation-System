@@ -6,7 +6,7 @@ CineBook is an Expo mobile client with an Express, TypeScript and Prisma API. Th
 
 Create a PostgreSQL project with a managed provider such as Neon, Supabase, or Render. Enable the provider's automated backups or point-in-time recovery and retain a separate backup if the data matters. A hosted database improves availability, but no provider can promise that data is never lost.
 
-Edit `cinebook-backend/.env` using `cinebook-backend/.env.example` as a guide. Set `DATABASE_URL` to the runtime connection URL. If the provider supplies both pooled and direct URLs, set `DIRECT_URL` to its direct URL for Prisma migrations. If it supplies only one URL, use that for `DATABASE_URL` and either copy it to `DIRECT_URL` or omit `DIRECT_URL`. Replace both JWT secrets with long random values. Keep `.env` private; it is ignored by Git. This project does not have credentials or account access to create a hosted database on your behalf.
+Edit `cinebook-backend/.env` using `cinebook-backend/.env.example` as a guide. Set `DATABASE_URL` to the runtime connection URL. If the provider supplies both pooled and direct URLs, set `DIRECT_URL` to its direct URL for Prisma migrations. If it supplies only one URL, use that for both values. This workspace's ignored `.env` is configured with the hosted connection supplied for this setup; rotate that credential in the provider dashboard and update the local file afterward. Never commit `.env` or share its connection URL.
 
 For example, use a URL in this shape (the provider supplies the real host and credentials):
 
@@ -24,7 +24,7 @@ npm run db:migrate -- --name init
 npm run dev
 ```
 
-The API starts on port `5000`; `GET /health` checks server availability. Database migrations create the tables. For deployment, run `npm run db:deploy` before starting the built server (`npm run build && npm start`).
+The API starts on port `5000`; `GET /health` checks server and database availability. For a new development database, `npm run db:migrate -- --name init` creates and applies a migration. For an already migrated hosted or production database, use `npm run db:deploy` to apply checked-in migrations. Do not use `migrate dev` against production. Seed demo catalogue data only when wanted with `npm run db:seed`. Open Prisma Studio with `npm run db:studio` after the database is reachable. Deploy by running `npm run db:deploy` before `npm run build && npm start`.
 
 ## Mobile app
 
@@ -54,7 +54,23 @@ All routes are under `/api/v1`:
 | POST | `/auth/logout` | Bearer access token | Revoke the current session |
 | GET | `/auth/me` | Bearer access token | Return the current user's profile |
 
-The current mobile screens cover registration, login, profile retrieval and logout. Movie browsing and booking APIs are not wired into the mobile application yet.
+Catalogue and reservation routes are also under `/api/v1`:
+
+| Method | Path | Authentication | Purpose |
+| --- | --- | --- | --- |
+| GET | `/movies` | No | List, search, and filter movies |
+| GET | `/movies/now-showing` | No | Currently showing movies |
+| GET | `/movies/upcoming` | No | Upcoming movies |
+| GET | `/movies/:id` | No | Movie details |
+| GET | `/theatres`, `/theatres/:id` | No | Theatres and screens |
+| GET | `/showtimes` | No | Filter showtimes by movie, theatre, or date |
+| GET | `/showtimes/:id/seats` | Bearer access token | Seat layout and availability |
+| POST | `/bookings/hold` | Bearer access token | Hold available seats temporarily |
+| POST | `/bookings/confirm` | Bearer access token | Confirm a held booking and create a simulated payment |
+| GET | `/bookings`, `/bookings/:id` | Bearer access token | Booking history and details |
+| PATCH | `/bookings/:id/cancel` | Bearer access token | Cancel an eligible booking |
+
+The Expo client includes register/login, protected profile and logout, movie search and filters, showtimes, seat selection and temporary holds, simulated payment confirmation, QR ticket display, booking history, and cancellation. Admin catalogue management, actual payment-provider integration, email/push delivery, QR scanning/validation, and production-grade live seat updates are not implemented. Seat availability is checked from the API when the seat screen loads; it does not currently use WebSockets.
 
 ## Git setup
 
